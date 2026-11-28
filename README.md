@@ -101,3 +101,6 @@ Preparada, **não implantada**: nada foi criado na AWS. Veja **`docs/AWS.md`** (
 
 ## Testes (Fase 7)
 `docs/TESTES.md` explica como rodar tudo (unitários, API, e2e no navegador incluindo uso **sem internet**), o que está coberto e o que os testes não provam. Resumo: 164 testes no app, 30 na API, 8 fluxos e2e; cobertura de linhas ~96 % na lógica do app e 100 % na API.
+
+## Publicação (Fase 8)
+Roteiro completo, na ordem certa (GitHub → Vercel → AWS → ligar o app → teste com dois aparelhos): **`docs/PUBLICACAO.md`**. Custos e como desfazer: `docs/AWS.md`. Testes: `docs/TESTES.md`.

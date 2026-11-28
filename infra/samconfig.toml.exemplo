@@ -1,0 +1,12 @@
+# Copie para samconfig.toml SO depois de autorizar a implantacao. Ajuste as origens.
+version = 0.1
+[default.global.parameters]
+stack_name = "studyflow"
+region = "us-east-1"
+[default.build.parameters]
+cached = false
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+parameter_overrides = "OrigensPermitidas=\"https://SEU-APP.vercel.app,http://localhost:5173\""

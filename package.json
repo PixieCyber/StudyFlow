@@ -1,0 +1,20 @@
+{
+  "name": "studyflow",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @studyflow/web",
+    "build": "npm run build -w @studyflow/web",
+    "test": "npm run test -w @studyflow/web",
+    "typecheck": "npm run typecheck -w @studyflow/web",
+    "test:api": "npm run test -w @studyflow/api",
+    "typecheck:api": "npm run typecheck -w @studyflow/api",
+    "servidor-local": "npm run servidor-local -w @studyflow/api",
+    "cobertura": "npm exec -w @studyflow/web -- vitest run --coverage --coverage.reporter=text-summary --coverage.include='src/{services,database,repositories,auth,sync,aws,utils}/**' && npm exec -w @studyflow/api -- vitest run --coverage --coverage.reporter=text-summary --coverage.include='src/**' --coverage.exclude='src/index.ts'"
+  }
+}

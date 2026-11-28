@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+
+/* Paleta StudyFlow: rosa pastel, lilás, lavanda, branco, roxo suave e cinza claro. */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-rosa-50: #fff5fa;
+  --color-rosa-100: #ffe8f3;
+  --color-rosa-200: #fbd0e5;
+  --color-rosa-300: #f4a9cf;
+  --color-rosa-400: #ea86b9;
+
+  --color-lilas-50: #faf7ff;
+  --color-lilas-100: #f1eafd;
+  --color-lilas-200: #e2d5fa;
+  --color-lilas-300: #cdb8f3;
+  --color-lilas-400: #b79cea;
+
+  --color-roxo-500: #a78bda;
+  --color-roxo-600: #8f6fd1;
+  --color-roxo-700: #7656b8;
+  --color-roxo-900: #3d2d63;
+
+  --color-cinza-400: #a8a3b5;
+  --color-cinza-500: #8a8498;
+  --color-cinza-600: #6b6579;
+
+  --radius-card: 1.25rem;
+  --shadow-suave: 0 1px 2px rgb(61 45 99 / 0.04), 0 4px 16px rgb(61 45 99 / 0.06);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-lilas-50);
+  color: var(--color-roxo-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Áreas seguras (celulares com recorte/gestos) */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes sf-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-entrada {
+  animation: sf-fade-in 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-entrada {
+    animation: none;
+  }
+}
+
+/* Tema escuro: a mesma paleta com os valores invertidos (a classe `dark` fica no <html>). */
+html.dark {
+  color-scheme: dark;
+  --color-white: #231b36;
+  --color-lilas-50: #171121;
+  --color-lilas-100: #2c2341;
+  --color-lilas-200: #3d3257;
+  --color-lilas-300: #55477b;
+  --color-lilas-400: #6e5d9c;
+  --color-rosa-50: #34202f;
+  --color-rosa-100: #46283e;
+  --color-rosa-200: #62364f;
+  --color-rosa-300: #e08ab8;
+  --color-rosa-400: #f08fc0;
+  --color-roxo-500: #a78bda;
+  --color-roxo-600: #8f6fd1;
+  --color-roxo-700: #b6a0ee;
+  --color-roxo-900: #efe8ff;
+  --color-cinza-400: #7f7894;
+  --color-cinza-500: #a39dbb;
+  --color-cinza-600: #c0bad3;
+  --color-emerald-50: #123a30;
+  --color-emerald-100: #1a4b3e;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #86efc4;
+  --shadow-suave: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+}
+html.dark dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+html.dark .bg-roxo-600 {
+  color: #fff;
+}

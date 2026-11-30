@@ -1,106 +1,192 @@
+<div align="center">
+
+<img src="apps/web/public/icons/icon-192.png" alt="Logo do StudyFlow" width="96" height="96" />
+
 # StudyFlow
 
-App pessoal de organização dos estudos (PWA offline-first). Planejamento completo na Fase 1 (documento de arquitetura).
+**Organização pessoal de estudos, offline-first, em um único app.**
+Concursos, faculdade, idiomas, flashcards, Pomodoro e relatórios, com sincronização opcional entre aparelhos.
 
-## Estrutura
-- `apps/web`: React + TypeScript + Vite + Tailwind (deploy na Vercel)
-- `packages/shared`: schemas Zod das 23 entidades e tipos (usados pelo app e, depois, pela Lambda)
-- `infra`: AWS SAM (Fase 6; nada é criado na AWS sem autorização)
-- `docs`: custos, deploy e runbook
+![Dashboard](image.png)
+![Concursos](image-1.png)
+![Idiomas](image-3.png)
+![Relatório](image-4.png)
 
-## Comandos
+</div>
+
+---
+
+## Sobre
+
+O **StudyFlow** é um PWA para quem estuda para concursos e, ao mesmo tempo, cursa faculdade, aprende idiomas e precisa manter a rotina em ordem. Tudo funciona **sem internet**: os dados ficam no aparelho (IndexedDB) e a nuvem é apenas uma cópia opcional para sincronizar PC e celular.
+
+**Princípios do projeto**
+
+- **Offline-first:** o app é totalmente utilizável sem conexão e sem backend.
+- **Seus dados são seus:** backup completo em JSON e CSV, independente de qualquer serviço.
+- **Números honestos:** indicadores vêm só de registros reais; sem dados, aparece "—".
+- **Custo controlado:** a infraestrutura de nuvem foi desenhada para caber nos limites gratuitos da AWS.
+- **Segurança por padrão:** nenhuma credencial AWS no navegador, entrada validada e privilégio mínimo no IAM.
+
+## Funcionalidades
+
+| Módulo | O que faz |
+|---|---|
+| **Início** | Painel com sequência de estudo, metas e "Para hoje" (revisões vencidas e prazos próximos). |
+| **Concursos e editais** | Concursos → editais → disciplinas → assuntos e subassuntos, com progresso por folha, status, duplicação e **cadastro em lote** colando o edital. |
+| **Cronogramas** | Módulos, disciplinas e aulas, em visão de lista, calendário ou quadro. |
+| **Caderno de erros** | Registro de erros por motivo, com revisão e criação de flashcard a partir do erro. |
+| **Questões** | Registro de questões resolvidas, taxa de acerto e evolução por disciplina. |
+| **Flashcards** | Repetição espaçada **SM-2**, atalhos de teclado, treino livre, baralhos ligados a concurso, curso ou idioma. |
+| **Idiomas** | Vocabulário com pronúncia (Web Speech API), estudo nos dois sentidos, notas de gramática, suporte a hanzi, pinyin e tom no Mandarim. |
+| **Faculdade e cursos** | Disciplinas, atividades, prazos, notas e médias por disciplina e geral. |
+| **Pomodoro** | Temporizador baseado em carimbos de tempo (sobrevive a recarregar), com sessões registradas automaticamente. |
+| **Calendário** | Visão mensal que reúne aulas, provas, prazos, sessões e eventos próprios, com recorrência e lembretes. |
+| **Relatórios** | Tempo estudado, acerto, erros por motivo, revisões e exportação em CSV. |
+| **Configurações** | Tema claro/escuro/sistema, durações do Pomodoro, metas, backup e restauração com prévia. |
+| **Sincronização** | Login e sync entre aparelhos, com resolução de conflitos campo a campo. |
+
+## Arquitetura
+
+Monorepo com npm workspaces:
+
 ```
+studyflow/
+├── apps/
+│   ├── web/          # PWA: React + TypeScript + Vite + Tailwind
+│   └── api/          # Lambda de sincronização + servidor local de desenvolvimento
+├── packages/
+│   └── shared/       # Schemas Zod (23 entidades) e protocolo de sync, usados por app e API
+├── infra/            # AWS SAM (template.yaml)
+└── docs/             # AWS.md (custos e implantação) e TESTES.md
+```
+
+**Como os dados fluem**
+
+```
+ Telas (React)  ──►  Repositórios  ──►  Dexie / IndexedDB
+                                          │  (registro + fila "outbox" na mesma transação)
+                                          ▼
+                                    Motor de sync  ──►  Lambda (Function URL)  ──►  DynamoDB
+                                    (opcional)           valida token Cognito
+```
+
+- Toda leitura e escrita passa por `apps/web/src/repositories`; nenhum módulo acessa o Dexie diretamente.
+- Exclusão é um *tombstone* (`deletedAt`), o que permite sincronizar remoções.
+- Cada envio informa a `baseVersion` conhecida; o servidor só grava se ela for a atual (travamento otimista). Se houve mudança, nada é sobrescrito e o registro vira **conflito**, resolvido pela usuária.
+- Reenviar a mesma operação é seguro (`opId` idempotente).
+
+## Stack
+
+**App:** React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router 7 · React Hook Form · Zod · Dexie · Recharts · date-fns · vite-plugin-pwa (Workbox)
+
+**Nuvem (opcional):** AWS SAM · Amazon Cognito (usuário único, sem cadastro público) · DynamoDB provisionado 10/10 sem autoscaling · Lambda Node.js 22 (arm64) com Function URL, sem API Gateway · `aws-jwt-verify`
+
+**Qualidade:** Vitest · Testing Library · fake-indexeddb · Playwright (Python) para e2e
+
+## Como começar
+
+**Pré-requisitos:** Node.js 22+ e npm.
+
+```bash
+git clone https://github.com/<seu-usuario>/studyflow.git
+cd studyflow
 npm install
-npm run dev        # desenvolvimento
-npm run build      # typecheck + build + PWA
-npm test           # testes
+npm run dev
 ```
-Ícones do PWA: `node apps/web/scripts/make-icons.mjs` (a partir de `public/favicon.svg`).
 
-## Vercel
-Framework Vite, build `npm run build`, root directory `apps/web`, output `dist`.
+O app abre em `http://localhost:5173` e funciona 100% local, sem nenhuma configuração.
 
-## Dados locais (Fase 3)
-- Toda leitura e escrita passa por `apps/web/src/repositories` (nenhum módulo usa o Dexie direto).
-- Cada escrita grava o registro e a fila de sincronização (`outbox`) na mesma transação.
-- Exclusão = tombstone (`deletedAt`); registro nunca sincronizado é apagado de verdade.
-- `removerComFilhos` exclui uma árvore inteira (ex.: edital → disciplinas → assuntos) de uma vez.
-- Mudou a estrutura do banco? Adicione `version(2)` em `database/db.ts`; nunca edite a versão 1.
+### Scripts
 
-## Concursos e editais (Fase 4, parte 1)
-- Progresso conta só as folhas (subassunto, ou assunto sem subassuntos). "Concluído" e "Revisar" contam como estudado.
-- Progresso geral do concurso = média dos editais que têm assuntos (cada edital pesa igual).
-- Marcar um assunto com subassuntos aplica o mesmo status a todos eles.
-- Duplicar concurso/edital/disciplina/assunto copia a estrutura com progresso zerado.
-- Cadastro em lote: cole a lista do edital, uma linha por item; "-" ou recuo cria subassunto.
+| Comando | Descrição |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Typecheck, build e geração do PWA |
+| `npm test` | Testes do app |
+| `npm run test:api` | Testes da API |
+| `npm run typecheck` / `typecheck:api` | Verificação de tipos |
+| `npm run cobertura` | Testes com relatório de cobertura |
+| `npm run servidor-local` | API local em `http://localhost:8787` (sem AWS) |
 
-## Teste de ponta a ponta (navegador)
-Com `npm run build` e `npm run preview -w @studyflow/web` rodando:
-`pip install playwright && python apps/web/e2e/fluxo_concursos.py` (usa o Chrome instalado).
+Para regenerar os ícones do PWA a partir do `favicon.svg`: `node apps/web/scripts/make-icons.mjs`.
 
-## Cronogramas, erros e questões (Fase 4, parte 2)
-- Cronograma → módulos (B1, I2…) → disciplinas do módulo (ligadas ao edital ou com nome livre) → aulas. Sem limite de quantidade.
-- Progresso = aulas concluídas ÷ aulas; também soma as horas pela duração estimada.
-- Visualizações: lista, calendário (pela data prevista) e quadro (Não iniciada / Em andamento / Concluída).
-- Caderno de erros e Questões são por concurso; nos indicadores, disciplinas com o mesmo nome em editais diferentes somam juntas.
-- "Criar flashcard" a partir de um erro grava no baralho do concurso (uma vez por erro).
-- Páginas carregadas sob demanda; o service worker guarda todas para uso offline.
+## Sincronização (opcional)
 
-## Flashcards e Dashboard (Fase 4, parte 3)
-- Repetição espaçada SM-2 em `apps/web/src/services/sm2.ts`. Notas: Errei (q=2), Difícil (3), Bom (4), Fácil (5).
-  Facilidade começa em 2,5 e nunca fica abaixo de 1,3. Errei zera a sequência e volta em 1 dia; acertos: 1 dia, 6 dias e depois intervalo × facilidade.
-  A revisão vence à meia-noite local do dia calculado.
-- Cada resposta atualiza o cartão e grava um registro em `revisao` na mesma transação.
-- Sessão de estudo (`/flashcards/estudar`): novos + vencidos, embaralhados; cartão errado volta ao fim da fila; atalhos Espaço e 1–4.
-  Treino livre (`?modo=livre`) não altera o agendamento nem o histórico.
-- Baralhos podem ficar soltos ou ligados a concurso, curso ou idioma. Cartões: busca sem acento, filtros, favorito, duplicar (volta como novo).
-- Dashboard (`pages/usePainel.ts` + `services/painel.ts`): só números de registros reais; sem registro aparece "—".
-  Sequência = dias seguidos com revisão de flashcard, questões registradas ou sessão de estudo (vale até ontem se hoje ainda está vazio).
-  Tempo de estudo vem de `sessaoEstudo` (o Pomodoro, Fase 5, é quem vai registrar sessões).
-- Teste de ponta a ponta: `python apps/web/e2e/fluxo_flashcards_dashboard.py`.
+Sem variáveis `VITE_*`, a sincronização fica desativada e o app segue totalmente local. Para ativá-la, copie `apps/web/.env.example` para `apps/web/.env` e preencha (todas são públicas, **não há segredos no frontend**):
 
-## Pomodoro, configurações e backup (Fase 5, parte 1)
-- Pomodoro (`services/pomodoro.ts`): o tempo vem de carimbos (epoch), não de contagem de ticks; pausa congela o relógio.
-  O estado fica no aparelho (sobrevive a recarregar) e o `PomodoroProvider` termina as fases em qualquer tela. Alarme só com o app aberto.
-  Cada foco vira uma `sessaoEstudo` (duração sem as pausas). Encerrar antes do fim registra o que foi estudado se passou de 1 minuto.
-  Se o app estava fechado quando o tempo acabou, a sessão termina no instante em que acabou, não "agora".
-- Configurações: nome, tema (claro/escuro/sistema), durações do Pomodoro, aviso de fim de fase e metas (horas/dia, horas/semana, questões/dia, revisões/dia).
-  O registro `configuracao` só passa a existir quando algo é salvo.
-- Backup (`services/backup.ts`): JSON completo (sem excluídos e sem estado de sincronização), CSV por tabela (`;` e BOM, abre no Excel).
-  Restaurar mostra uma prévia e nunca sobrescreve em silêncio: registro que já existe e é diferente (ou foi excluído aqui) só é substituído se você marcar.
-- Banco: a tabela interna `meta` foi renomeada para `metadados` (versões 2 a 4), porque colidia com a entidade `meta` (metas). O deviceId é preservado.
-- Teste de ponta a ponta: `python apps/web/e2e/fluxo_pomodoro_config_backup.py`.
+```env
+VITE_API_BASE_URL=
+VITE_COGNITO_USER_POOL_ID=
+VITE_COGNITO_CLIENT_ID=
+VITE_AWS_REGION=us-east-1
+```
 
-## Idiomas e Faculdade (Fase 5, parte 2)
+Para testar a sincronização completa **sem criar nada na AWS**, use o servidor local:
 
-**Idiomas** (`/idiomas`): cadastro de idiomas (lista pronta com Inglês, Espanhol, Francês, Italiano, Alemão, Japonês, Coreano e Mandarim, ou código próprio), vocabulário com tradução, pronúncia, exemplo, categoria, dificuldade e observações; no Mandarim há hanzi, pinyin, tom e radical. Estudo com repetição espaçada (SM-2, mesmos atalhos dos flashcards), sentido inverso (tradução → palavra) e treino livre. Notas de gramática/exercícios/anotações. Progresso: palavras dominadas (intervalo ≥ 21 dias), meta semanal e minutos por semana vindos das sessões do Pomodoro. Pronúncia usa a Web Speech API do navegador (sem áudio gravado); pode ficar muda se o aparelho não tiver voz do idioma.
+```bash
+npm run servidor-local
+```
 
-**Faculdade e cursos** (`/faculdade`): graduações e cursos livres, disciplinas (professor, semestre, carga horária, materiais com link), atividades (aula, trabalho, prova) com prazo, nota e nota máxima (padrão 10), média por disciplina e geral (Σnota/ΣnotaMax×10), progresso por atividades concluídas e próximos prazos (atrasado / hoje / próximos 7 dias). O painel inicial lista palavras vencidas e prazos próximos em "Para hoje".
+> **Status da nuvem:** a infraestrutura está **preparada, mas ainda não implantada**. Custos por serviço, limites gratuitos, passo a passo de implantação e como desfazer tudo estão em [`docs/AWS.md`](docs/AWS.md).
 
-Excluir idioma ou curso remove em cascata os itens ligados (com aviso); as sessões de estudo permanecem no histórico.
+## Testes
 
-Testes: `npm test` (103) e `e2e/fluxo_idiomas_faculdade.py`.
+| Camada | Quantidade | Cobertura de linhas |
+|---|---|---|
+| App (serviços, banco, repositórios, auth, sync, utilitários) | 164 testes | ~96% |
+| API (Lambda) | 30 testes | 100% |
+| Fluxos e2e em navegador real (desktop e celular, inclusive **sem internet**) | 8 fluxos | n/a |
 
-## Calendário e Relatórios (Fase 5, parte 3)
+Destaques:
 
-**Calendário** (`/calendario`): visão mensal que junta, sem copiar dados, as aulas do cronograma (data prevista), as atividades da faculdade (aula, trabalho, prova, pelo prazo), as sessões de estudo do Pomodoro e os eventos próprios. Filtros por grupo (Estudo, Provas, Prazos, Pessoal) e link para a origem de cada item. Eventos próprios: categoria, dia inteiro ou com horário, fim opcional, repetição (todo dia/semana/mês/ano, com "repetir até") e lembrete (na hora, 10/30 min, 1 h ou 1 dia antes). Lembretes funcionam só com o aplicativo aberto (conferência a cada 30 s; sem notificação push). A recorrência grava um subconjunto de RRULE (`FREQ=…;UNTIL=…`).
+- **Convergência:** 3 aparelhos com operações aleatórias, offline intermitente e conflitos nas duas direções terminam com dados idênticos, sem fila nem conflito pendente.
+- **API com entradas hostis:** 300 corpos aleatórios, ids que tentam escapar da partição do usuário e limites de tamanho.
+- **Guardas de segurança e custo:** testes que leem o projeto e garantem, por exemplo, ausência de SDK/chaves AWS no frontend, IAM restrito a `PutItem` e `Query` e DynamoDB sem autoscaling, PITR ou streams.
 
-**Relatórios** (`/relatorios`): períodos (7/30/90 dias, mês, tudo) e filtro por concurso (vale para horas, questões e erros). Tempo estudado (total, dias estudados, média por dia estudado, por semana e por área), questões (taxa de acerto, evolução semanal, por disciplina), erros por motivo, revisões de flashcards por nota e taxa de lembrança, e a situação atual de flashcards, idiomas e faculdade. Exportar CSV: uma linha por dia (minutos, questões, acertos, revisões). Sem registros, os campos mostram "—".
+Os e2e usam Python + Playwright:
 
-Testes: `npm test` (120) e `e2e/fluxo_calendario_relatorios.py`.
+```bash
+pip install playwright
+npm run build -w @studyflow/web
+npx vite preview --port 4173 --strictPort -w @studyflow/web
+python3 apps/web/e2e/fluxo_concursos.py   # rode cada fluxo_*.py
+```
 
-## Nuvem e sincronização (Fase 6)
+Detalhes do que está coberto e do que os testes **não** provam em [`docs/TESTES.md`](docs/TESTES.md).
 
-Preparada, **não implantada**: nada foi criado na AWS. Veja **`docs/AWS.md`** (custos por serviço, limites gratuitos, como evitar cobranças, implantação e como desfazer).
+## Deploy do frontend
 
-- `infra/template.yaml` (AWS SAM): Cognito de usuário único (sem cadastro público), DynamoDB provisionado 10/10 sem autoscaling, Lambda com Function URL (sem API Gateway), IAM de privilégio mínimo, logs com retenção.
-- `apps/api`: a Lambda (valida token Cognito, valida entrada, regra de conflito atômica) + `servidor-local` para testes sem AWS.
-- `packages/shared/src/sync.ts`: o protocolo (`POST /sync`) compartilhado entre app e API.
-- App: `src/auth` (login Cognito), `src/sync` (motor, conflitos), `modules/sincronizacao` (tela em Configurações e sincronização automática). Sem `VITE_*` configuradas o app segue 100% local. Use `apps/web/.env.example` como modelo.
-- Testes: `npm test` (web, 164) e `npm run test:api` (30); veja `docs/TESTES.md` (Fase 7); e2e `e2e/fluxo_sincronizacao.py`.
+O app está configurado para a **Vercel** (`apps/web/vercel.json` já inclui rewrites de SPA e cabeçalhos de segurança):
 
-## Testes (Fase 7)
-`docs/TESTES.md` explica como rodar tudo (unitários, API, e2e no navegador incluindo uso **sem internet**), o que está coberto e o que os testes não provam. Resumo: 164 testes no app, 30 na API, 8 fluxos e2e; cobertura de linhas ~96 % na lógica do app e 100 % na API.
+- Framework: Vite
+- Root directory: `apps/web`
+- Build command: `npm run build`
+- Output directory: `dist`
 
-## Publicação (Fase 8)
-Roteiro completo, na ordem certa (GitHub → Vercel → AWS → ligar o app → teste com dois aparelhos): **`docs/PUBLICACAO.md`**. Custos e como desfazer: `docs/AWS.md`. Testes: `docs/TESTES.md`.
+## Segurança em resumo
+
+- Nenhuma credencial AWS no navegador; o app só conhece a URL da API e IDs públicos do Cognito.
+- O token é validado na Lambda (assinatura, expiração, emissor e cliente); o identificador do usuário vem **só do token**.
+- Entrada validada com os mesmos schemas Zod do app, com limites de tamanho e campos desconhecidos descartados.
+- Cognito sem cadastro público, senha mínima de 12 caracteres e revogação de tokens.
+- IAM com privilégio mínimo e CORS restrito às origens autorizadas.
+
+Limitações conhecidas estão documentadas em [`docs/AWS.md`](docs/AWS.md#6-segurança-em-resumo).
+
+## Roadmap
+
+- [x] Fases 1 a 5: módulos de estudo, offline-first e PWA
+- [x] Fase 6: protocolo de sincronização, API e infraestrutura como código
+- [x] Fase 7: bateria de testes, convergência e guardas de segurança
+- [ ] Fase 8: implantação na AWS e validação com dois aparelhos reais
+
+## Contribuindo
+
+Este é um projeto pessoal, mas sugestões e issues são bem-vindas. Antes de abrir um pull request, rode `npm test`, `npm run test:api` e `npm run typecheck`.
+
+---
+
+<div align="center">
+Feito para estudar com mais constância e menos fricção.
+</div>
